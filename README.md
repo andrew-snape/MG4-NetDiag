@@ -59,8 +59,8 @@ Taken on an Android 9 emulator at 1778 × 720 (the head unit's resolution), so t
 
 ```sh
 zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk dist/aligned.apk
-apksigner sign --key platform.pk8 --cert platform.x509.pem --out dist/MG4NetDiag-0.2.1-platform.apk dist/aligned.apk
-apksigner verify --print-certs dist/MG4NetDiag-0.2.1-platform.apk   # SHA-256 c8a2e9bc…92ab8
+apksigner sign --key platform.pk8 --cert platform.x509.pem --out dist/MG4NetDiag-0.2.2-platform.apk dist/aligned.apk
+apksigner verify --print-certs dist/MG4NetDiag-0.2.2-platform.apk   # SHA-256 c8a2e9bc…92ab8
 ```
 
 ## Verified on the car
