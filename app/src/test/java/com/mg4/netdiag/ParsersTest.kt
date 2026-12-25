@@ -124,4 +124,12 @@ class ParsersTest {
         assertTrue(Parsers.isIpLiteral("fe80::1%wlan0"))
         assertFalse(Parsers.isIpLiteral("google.com"))
     }
+
+    @Test
+    fun normalCarPingIsNotSlow() {
+        assertEquals(false, Parsers.isSlowPing(300.0, 120.0, carInternet = true))
+        assertEquals(true, Parsers.isSlowPing(650.0, 120.0, carInternet = true))
+        assertEquals(true, Parsers.isSlowPing(300.0, 120.0, carInternet = false))
+        assertEquals(false, Parsers.isSlowPing(null, 120.0, carInternet = false))
+    }
 }

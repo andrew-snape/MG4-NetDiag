@@ -8,7 +8,7 @@ Network and internet diagnostics for the MG4 head unit (SAIC, Android 9, 1778 ×
 |---|---|
 | Overview | Every network Android has (Wi-Fi, car 4G modem, VPN): host IPv4/IPv6, gateway, DNS servers, MTU, validated/metered, then per network: ping gateway, DNS lookup, ping 1.1.1.1, HTTP 204 check, external IP and country. Also every kernel interface. |
 | Wi-Fi | SSID, BSSID, RSSI, link speed, band/channel, DHCP gateway/DNS/lease, tests bound to Wi-Fi, nearby networks. SSID needs the Location permission and Location on. |
-| 4G modem | The car's 4G is the TBOX, which Android sees as Ethernet. Addresses and tests bound to it, plus whatever the head unit's own telephony reports (usually nothing). Warns when it exits outside Australia. |
+| 4G modem | The car's 4G is the TBOX, which Android sees as Ethernet. Addresses and tests bound to it, plus whatever the head unit's own telephony reports (usually nothing). Points out when it exits outside Australia. On the car's 4G, pings count as slow above 500 ms (about 300 ms is normal); 120 ms elsewhere. |
 | DNS | Each DNS server (TCP 53, ping, reverse name), lookups of common hosts with timing, compared with DNS over HTTPS via 1.1.1.1. Add your own hostname. |
 | Ping | Gateway, DNS servers, 1.1.1.1 / 8.8.8.8 / 9.9.9.9 (+ IPv6), hostnames, and your own target. ×5 or ×20. Each ping also tries TCP, so "ICMP filtered" and "unreachable" read differently. **Live** pings gateway, 1.1.1.1 and google.com every second. |
 | Traceroute | Hops to a target (`ping -t TTL`), reverse names, then pings to each hop (mtr-style). |

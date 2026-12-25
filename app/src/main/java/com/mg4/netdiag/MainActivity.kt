@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private val dim = 0xFFA9B3C6.toInt()
 
     private var netCallback: ConnectivityManager.NetworkCallback? = null
+    private var defaultNetCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -118,17 +119,21 @@ class MainActivity : Activity() {
         }
         runCatching { cm.registerNetworkCallback(req, cb); netCallback = cb }
             .onFailure { Journal.error("netevent", "registerNetworkCallback", it) }
-        runCatching {
-            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) { NetInfo.snapshots(this@MainActivity); Journal.log("netevent", "DEFAULT network is now ${Journal.net(network)}") }
-                override fun onLost(network: Network) = Journal.log("netevent", "DEFAULT network lost: ${Journal.net(network)}")
-            })
+        val defaultCb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { NetInfo.snapshots(this@MainActivity); Journal.log("netevent", "DEFAULT network is now ${Journal.net(network)}") }
+            override fun onLost(network: Network) = Journal.log("netevent", "DEFAULT network lost: ${Journal.net(network)}")
         }
+        runCatching { cm.registerDefaultNetworkCallback(defaultCb); defaultNetCallback = defaultCb }
+            .onFailure { Journal.error("netevent", "registerDefaultNetworkCallback", it) }
     }
 
     override fun onDestroy() {
         Journal.log("app", "onDestroy")
-        runCatching { netCallback?.let { NetInfo.cm(this).unregisterNetworkCallback(it) } }
+        listOfNotNull(netCallback, defaultNetCallback).forEach { cb ->
+            runCatching { NetInfo.cm(this).unregisterNetworkCallback(cb) }
+        }
+        netCallback = null
+        defaultNetCallback = null
         Journal.flush()
         liveRunning = false
         pool.shutdownNow()

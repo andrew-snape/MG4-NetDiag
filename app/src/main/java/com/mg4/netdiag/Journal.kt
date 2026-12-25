@@ -7,8 +7,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 import java.io.OutputStreamWriter
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -26,7 +26,11 @@ object Journal {
 
     private const val MAX_TOTAL_BYTES = 200L * 1024 * 1024
     private val writerThread = Executors.newSingleThreadExecutor { r -> Thread(r, "journal").apply { isDaemon = true } }
-    private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    /** Used from every probe thread at once, so it must be thread-safe (SimpleDateFormat is not). */
+    private val stamp = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    private val fileStamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US)
+
+    internal fun timestamp(at: LocalDateTime = LocalDateTime.now()): String = stamp.format(at)
     private var writer: BufferedWriter? = null
     @Volatile var dir: File? = null; private set
     @Volatile var current: File? = null; private set
@@ -40,7 +44,7 @@ object Journal {
         val d = File(base, "logs").apply { mkdirs() }
         dir = d
         prune(d)
-        val f = File(d, "session-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.log")
+        val f = File(d, "session-${fileStamp.format(LocalDateTime.now())}.log")
         current = f
         writerThread.execute {
             writer = BufferedWriter(OutputStreamWriter(FileOutputStream(f, true), Charsets.UTF_8))
@@ -57,7 +61,7 @@ object Journal {
 
     /** One entry. Multi-line text is indented so each entry stays readable. */
     fun log(category: String, text: String) {
-        val t = stamp.format(Date())
+        val t = timestamp()
         val thread = Thread.currentThread().name
         val body = text.replace("\r", "").trimEnd().replace("\n", "\n                              | ")
         val line = "$t [$category] ($thread) $body\n"

@@ -29,12 +29,15 @@ class Diagnostics(private val context: Context) {
 
     // ------------------------------------------------------------------ shared pieces
 
-    private fun pingStatus(r: Probes.PingResult, tcpOk: Boolean): Status = when {
+    private fun pingStatus(r: Probes.PingResult, tcpOk: Boolean, carInternet: Boolean): Status = when {
         r.received == 0 -> if (tcpOk) Status.WARN else Status.BAD
-        r.lossPercent > 20 || (r.avg ?: 0.0) > 250 -> Status.WARN
-        r.lossPercent > 0 || (r.avg ?: 0.0) > 120 -> Status.WARN
+        r.lossPercent > 0 || Parsers.isSlowPing(r.avg, 120.0, carInternet) -> Status.WARN
         else -> Status.OK
     }
+
+    /** [addr] is out on the internet over the car's 4G (not the TBOX itself, which answers in ~1 ms). */
+    private fun isCarInternet(net: NetSnapshot?, addr: InetAddress): Boolean =
+        net?.kind == Kind.CAR && !addr.isSiteLocalAddress && !addr.isLinkLocalAddress && addr !in net.gateways
 
     fun formatPing(r: Probes.PingResult): String {
         val via = if (r.method == "ICMP") "" else " · ${r.method}"
@@ -64,7 +67,7 @@ class Diagnostics(private val context: Context) {
             else if (r.received == 0) tcpText = " · TCP $port ${Probes.describe(t.exceptionOrNull()!!)}"
         }
         val hint = if (r.received == 0 && tcpOk) "\n(no ICMP reply but TCP works: ping is filtered, the host is reachable)" else ""
-        row.set(prefix + formatPing(r) + tcpText + hint, pingStatus(r, tcpOk))
+        row.set(prefix + formatPing(r) + tcpText + hint, pingStatus(r, tcpOk, isCarInternet(net, addr)))
     }
 
     /** Fills [row] with HTTP 204 from Google's connectivity check, bound to [net]. */
@@ -93,7 +96,11 @@ class Diagnostics(private val context: Context) {
         }
         val f = Parsers.cloudflareTrace(r.body)
         val loc = f["loc"]
-        val status = if (loc == null || loc == "AU") Status.OK else Status.WARN
+        val status = when {
+            loc == null || loc == "AU" -> Status.OK
+            net.kind == Kind.CAR -> Status.INFO // normal for the car's 4G; carHint explains it
+            else -> Status.WARN
+        }
         row.set("${f["ip"] ?: "?"} · country ${loc ?: "?"} · Cloudflare ${f["colo"] ?: "?"} · ${r.ms} ms$note", if (note.isEmpty()) status else Status.WARN)
         return loc
     }
@@ -135,7 +142,7 @@ class Diagnostics(private val context: Context) {
         else pingInto(gwRow, n, gw.hostAddress!!, 4, listOf(53, 80))
         val l = Probes.resolve(n.network, "google.com")
         if (l.error != null) dnsRow.set("failed: ${l.error} (${l.ms} ms)", Status.BAD)
-        else dnsRow.set("${addrList(l.addresses.take(3))} (${l.ms} ms)", if (l.ms > 1000) Status.WARN else Status.OK)
+        else dnsRow.set("${addrList(l.addresses.take(3))} (${l.ms} ms)", if (l.ms > (if (n.kind == Kind.CAR) 1500 else 1000)) Status.WARN else Status.OK)
         pingInto(pingRow, n, "1.1.1.1", 4)
         internetInto(webRow, n)
         return externalInto(extRow, n)
@@ -345,7 +352,7 @@ class Diagnostics(private val context: Context) {
                 val got = hist.filterNotNull()
                 val loss = (hist.size - got.size) * 100 / hist.size
                 val last = r.times.firstOrNull()?.let { "${Probes.ms(it)} ms" } ?: "timeout"
-                val status = when { r.times.isEmpty() -> Status.BAD; loss > 10 || (got.average()) > 200 -> Status.WARN; else -> Status.OK }
+                val status = when { r.times.isEmpty() -> Status.BAD; loss > 10 || Parsers.isSlowPing(got.average(), 200.0, isCarInternet(net, addr)) -> Status.WARN; else -> Status.OK }
                 row.set("last $last · avg ${Probes.ms(got.takeIf { it.isNotEmpty() }?.average())} ms · max ${Probes.ms(got.maxOrNull())} ms · loss $loss% of ${hist.size}", status)
             }
             val wait = 1000 - (System.currentTimeMillis() - start)
@@ -397,7 +404,7 @@ class Diagnostics(private val context: Context) {
             row.set(formatPing(r) + if (r.received == 0) "\n(routers often ignore pings to themselves: not a fault on its own)" else "",
                 when {
                     r.received == 0 -> Status.WARN
-                    r.lossPercent > 20 || (r.avg ?: 0.0) > 250 -> Status.WARN
+                    r.lossPercent > 20 || Parsers.isSlowPing(r.avg, 250.0, def.kind == Kind.CAR && hop.ttl > 1) -> Status.WARN
                     else -> Status.OK
                 })
         }

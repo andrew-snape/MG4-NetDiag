@@ -145,6 +145,15 @@ object Parsers {
         else -> "$mhz MHz"
     }
 
+    /**
+     * True if an average ping is slow enough to warn about. The car's 4G goes through Germany, so
+     * about 300 ms is normal there: [carInternet] raises the limit from [normalMs] to [CAR_SLOW_MS].
+     */
+    fun isSlowPing(avgMs: Double?, normalMs: Double, carInternet: Boolean): Boolean =
+        (avgMs ?: 0.0) > if (carInternet) CAR_SLOW_MS else normalMs
+
+    const val CAR_SLOW_MS = 500.0
+
     /** Plain-words Wi-Fi signal from RSSI. */
     fun rssiVerdict(dbm: Int): String = when {
         dbm >= -55 -> "excellent"
